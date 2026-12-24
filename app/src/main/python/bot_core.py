@@ -168,7 +168,10 @@ class Account:
         SENT.append(text.strip())
         del SENT[:-50]
         try:
-            await asyncio.wait_for(event.reply(text), SEND_TIMEOUT)
+            sent = await asyncio.wait_for(event.reply(text), SEND_TIMEOUT)
+            ids = _read_json(_path("bot_messages.json"), [])
+            ids.append(f"{event.chat_id}:{sent.id}")
+            _write_json(_path("bot_messages.json"), ids[-1000:])
         except Exception as e:
             log(f"خطا در ارسال: {type(e).__name__}")
 
@@ -224,7 +227,12 @@ class Account:
         if not (event.is_group or event.is_private):
             return
         text = (event.text or "").strip()
-        if TRIGGER not in text or (event.out and text in SENT):
+        if not text or (event.out and text in SENT):
+            return
+        # یا اسم زروان در پیام است، یا روی یکی از جواب‌های ربات ریپلای شده
+        replied_to_bot = bool(event.reply_to_msg_id) and (
+            f"{event.chat_id}:{event.reply_to_msg_id}" in _read_json(_path("bot_messages.json"), []))
+        if TRIGGER not in text and not replied_to_bot:
             return
 
         is_owner = event.out or event.sender_id == OWNER_ID
